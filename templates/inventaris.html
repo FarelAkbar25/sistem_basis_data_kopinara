@@ -1,30 +1,19 @@
-{% extends "base.html" %} {% block title %}Inventaris Bahan Baku - KopiNara
-POS{% endblock %} {% block content %}
+{% extends "base.html" %}
+{% block title %}Inventaris Bahan Baku - KopiNara POS{% endblock %}
+{% block content %}
 <div class="row g-4">
   <!-- Kolom Kiri: Form Mutasi Stok & Tambah Bahan Baru -->
   <div class="col-lg-4">
     <div class="card card-kopi p-3 mb-4">
-      <h6 class="fw-bold border-bottom pb-2 mb-3">
-        <i class="bi bi-arrow-left-right me-1"></i>Catat Mutasi Stok Gudang
-      </h6>
+      <h6 class="fw-bold border-bottom pb-2 mb-3"><i class="bi bi-arrow-left-right me-1"></i>Catat Mutasi Stok Gudang</h6>
       <form method="POST" action="{{ url_for('inventaris') }}">
-        <input type="hidden" name="action" value="mutasi" />
+        <input type="hidden" name="action" value="mutasi">
         <div class="mb-2">
           <label class="form-label small fw-semibold">Bahan Baku</label>
           <select name="id_bahan" class="form-select form-select-sm" required>
             {% for sb in semua_bahan %}
-            <option
-              value="{{ sb.id }}"
-              {%
-              if
-              pilih_bahan_id=""
-              ="sb.id"
-              %}selected{%
-              endif
-              %}
-            >
-              {{ sb.nama_bahan }} (Sisa: {{ sb.stok_gudang|angka_stok }} {{
-              sb.satuan }})
+            <option value="{{ sb.id }}" {% if pilih_bahan_id == sb.id %}selected{% endif %}>
+              {{ sb.nama_bahan }} (Sisa: {{ sb.stok_gudang|angka_stok }} {{ sb.satuan }})
             </option>
             {% endfor %}
           </select>
@@ -39,96 +28,40 @@ POS{% endblock %} {% block content %}
           </div>
           <div class="col-6">
             <label class="form-label small fw-semibold">Jumlah</label>
-            <input
-              type="number"
-              name="jumlah"
-              step="0.01"
-              min="0.01"
-              max="{{ max_mutasi_sekali }}"
-              class="form-control form-control-sm"
-              required
-            />
+            <input type="number" name="jumlah" step="0.01" min="0.01" max="{{ max_mutasi_sekali }}" class="form-control form-control-sm" required>
           </div>
         </div>
         <div class="mb-3">
           <label class="form-label small fw-semibold">Keterangan</label>
-          <input
-            type="text"
-            name="keterangan"
-            class="form-control form-control-sm"
-            placeholder="Mis. Pembelian supplier mingguan"
-            maxlength="200"
-            required
-          />
+          <input type="text" name="keterangan" class="form-control form-control-sm" placeholder="Mis. Pembelian supplier mingguan" maxlength="200" required>
         </div>
-        <button type="submit" class="btn btn-sm btn-kopi w-100 fw-semibold">
-          Simpan Mutasi
-        </button>
+        <button type="submit" class="btn btn-sm btn-kopi w-100 fw-semibold">Simpan Mutasi</button>
       </form>
     </div>
 
     <div class="card card-kopi p-3">
-      <h6 class="fw-bold border-bottom pb-2 mb-3">
-        <i class="bi bi-plus-square me-1"></i>Tambah Bahan Baku Baru
-      </h6>
+      <h6 class="fw-bold border-bottom pb-2 mb-3"><i class="bi bi-plus-square me-1"></i>Tambah Bahan Baku Baru</h6>
       <form method="POST" action="{{ url_for('inventaris') }}">
-        <input type="hidden" name="action" value="tambah_bahan" />
+        <input type="hidden" name="action" value="tambah_bahan">
         <div class="mb-2">
           <label class="form-label small fw-semibold">Nama Bahan</label>
-          <input
-            type="text"
-            name="nama_bahan"
-            class="form-control form-control-sm"
-            maxlength="100"
-            required
-          />
+          <input type="text" name="nama_bahan" class="form-control form-control-sm" maxlength="100" required>
         </div>
         <div class="mb-2">
-          <label class="form-label small fw-semibold"
-            >Satuan (bungkus/kotak/botol/pack)</label
-          >
-          <input
-            type="text"
-            name="satuan"
-            class="form-control form-control-sm"
-            maxlength="20"
-            required
-          />
+          <label class="form-label small fw-semibold">Satuan (bungkus/kotak/botol/pack)</label>
+          <input type="text" name="satuan" class="form-control form-control-sm" maxlength="20" required>
         </div>
         <div class="row g-2 mb-3">
           <div class="col-6">
             <label class="form-label small fw-semibold">Stok Awal</label>
-            <input
-              type="number"
-              name="stok_gudang"
-              step="0.01"
-              min="0"
-              max="{{ max_stok_gudang }}"
-              value="0"
-              class="form-control form-control-sm"
-              required
-            />
+            <input type="number" name="stok_gudang" step="0.01" min="0" max="{{ max_stok_gudang }}" value="0" class="form-control form-control-sm" required>
           </div>
           <div class="col-6">
             <label class="form-label small fw-semibold">Batas Minimum</label>
-            <input
-              type="number"
-              name="stok_minimum"
-              step="0.01"
-              min="0"
-              max="{{ max_mutasi_sekali }}"
-              value="3"
-              class="form-control form-control-sm"
-              required
-            />
+            <input type="number" name="stok_minimum" step="0.01" min="0" max="{{ max_mutasi_sekali }}" value="3" class="form-control form-control-sm" required>
           </div>
         </div>
-        <button
-          type="submit"
-          class="btn btn-sm btn-outline-dark w-100 fw-semibold"
-        >
-          Daftarkan Bahan
-        </button>
+        <button type="submit" class="btn btn-sm btn-outline-dark w-100 fw-semibold">Daftarkan Bahan</button>
       </form>
     </div>
   </div>
@@ -136,56 +69,15 @@ POS{% endblock %} {% block content %}
   <!-- Kolom Kanan: Tabel Stok Gudang & Riwayat Log -->
   <div class="col-lg-8">
     <div class="card card-kopi p-3 mb-4">
-      <div
-        class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"
-      >
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h5 class="fw-bold mb-0">Stok Bahan Baku Gudang (View v_stok_bahan)</h5>
-        <form
-          method="GET"
-          action="{{ url_for('inventaris') }}"
-          class="d-flex gap-2"
-        >
-          <input
-            type="text"
-            name="q"
-            value="{{ q }}"
-            placeholder="Cari bahan..."
-            class="form-control form-control-sm"
-            style="width: 160px"
-          />
-          <select
-            name="stok"
-            class="form-select form-select-sm"
-            style="width: 130px"
-          >
+        <form method="GET" action="{{ url_for('inventaris') }}" class="d-flex gap-2">
+          <input type="text" name="q" value="{{ q }}" placeholder="Cari bahan..." class="form-control form-control-sm" style="width: 160px;">
+          <select name="stok" class="form-select form-select-sm" style="width: 130px;">
             <option value="">Semua Status</option>
-            <option
-              value="kosong"
-              {%
-              if
-              f_stok=""
-              ="kosong"
-              %}selected{%
-              endif
-              %}
-            >
-              Kosong
-            </option>
-            <option
-              value="menipis"
-              {%
-              if
-              f_stok=""
-              ="menipis"
-              %}selected{%
-              endif
-              %}
-            >
-              Menipis
-            </option>
-            <option value="aman" {% if f_stok="" ="aman" %}selected{% endif %}>
-              Aman
-            </option>
+            <option value="kosong" {% if f_stok == 'kosong' %}selected{% endif %}>Kosong</option>
+            <option value="menipis" {% if f_stok == 'menipis' %}selected{% endif %}>Menipis</option>
+            <option value="aman" {% if f_stok == 'aman' %}selected{% endif %}>Aman</option>
           </select>
           <button type="submit" class="btn btn-sm btn-kopi">Filter</button>
         </form>
@@ -207,50 +99,25 @@ POS{% endblock %} {% block content %}
             {% for b in bahan_list %}
             <tr>
               <td class="fw-semibold">{{ b.nama_bahan }}</td>
-              <td class="text-end fw-bold">
-                {{ b.stok_gudang|angka_stok }} {{ b.satuan }}
-              </td>
-              <td class="text-end text-muted">
-                {{ b.stok_minimum|angka_stok }}
-              </td>
+              <td class="text-end fw-bold">{{ b.stok_gudang|angka_stok }} {{ b.satuan }}</td>
+              <td class="text-end text-muted">{{ b.stok_minimum|angka_stok }}</td>
               <td class="text-center">
-                {% set st_badge = {'kosong':'danger', 'menipis':'warning
-                text-dark', 'aman':'success'} %}
-                <span
-                  class="badge bg-{{ st_badge.get(b.status_stok, 'secondary') }} text-uppercase"
-                  >{{ b.status_stok }}</span
-                >
+                {% set st_badge = {'kosong':'danger', 'menipis':'warning text-dark', 'aman':'success'} %}
+                <span class="badge bg-{{ st_badge.get(b.status_stok, 'secondary') }} text-uppercase">{{ b.status_stok }}</span>
               </td>
               <td class="text-center">{{ b.jumlah_menu_terkait }} menu</td>
               <td class="text-end">
-                <form
-                  method="POST"
-                  action="{{ url_for('inventaris') }}"
-                  class="d-inline"
-                >
-                  <input type="hidden" name="action" value="quick_mutasi" />
-                  <input type="hidden" name="id_bahan" value="{{ b.id }}" />
-                  <input type="hidden" name="jenis_perubahan" value="masuk" />
-                  <input type="hidden" name="jumlah" value="1" />
-                  <button
-                    type="submit"
-                    class="btn btn-xs btn-outline-success"
-                    title="Tambah Cepat +1"
-                  >
-                    +1
-                  </button>
+                <form method="POST" action="{{ url_for('inventaris') }}" class="d-inline">
+                  <input type="hidden" name="action" value="quick_mutasi">
+                  <input type="hidden" name="id_bahan" value="{{ b.id }}">
+                  <input type="hidden" name="jenis_perubahan" value="masuk">
+                  <input type="hidden" name="jumlah" value="1">
+                  <button type="submit" class="btn btn-xs btn-outline-success" title="Tambah Cepat +1">+1</button>
                 </form>
-                <form
-                  method="POST"
-                  action="{{ url_for('inventaris') }}"
-                  class="d-inline"
-                  onsubmit="return confirm('Hapus bahan baku ini?');"
-                >
-                  <input type="hidden" name="action" value="hapus_bahan" />
-                  <input type="hidden" name="id_bahan" value="{{ b.id }}" />
-                  <button type="submit" class="btn btn-xs btn-outline-danger">
-                    <i class="bi bi-trash"></i>
-                  </button>
+                <form method="POST" action="{{ url_for('inventaris') }}" class="d-inline" onsubmit="return confirm('Hapus bahan baku ini?');">
+                  <input type="hidden" name="action" value="hapus_bahan">
+                  <input type="hidden" name="id_bahan" value="{{ b.id }}">
+                  <button type="submit" class="btn btn-xs btn-outline-danger"><i class="bi bi-trash"></i></button>
                 </form>
               </td>
             </tr>
@@ -262,38 +129,23 @@ POS{% endblock %} {% block content %}
 
     <!-- Riwayat Audit Log Perubahan Stok -->
     <div class="card card-kopi p-3">
-      <h6 class="fw-bold mb-3">
-        <i class="bi bi-clock-history me-1"></i>30 Log Perubahan Stok Terakhir
-        (Tabel perubahan_stok)
-      </h6>
-      <div class="table-responsive" style="max-height: 300px; overflow-y: auto">
+      <h6 class="fw-bold mb-3"><i class="bi bi-clock-history me-1"></i>30 Log Perubahan Stok Terakhir (Tabel perubahan_stok)</h6>
+      <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
         <table class="table table-sm align-middle small mb-0">
           <thead class="table-light">
-            <tr>
-              <th>Waktu</th>
-              <th>Item</th>
-              <th>Jenis</th>
-              <th class="text-end">Jumlah</th>
-              <th>Keterangan</th>
-            </tr>
+            <tr><th>Waktu</th><th>Item</th><th>Jenis</th><th class="text-end">Jumlah</th><th>Keterangan</th></tr>
           </thead>
           <tbody>
             {% for lg in log_stok %}
             <tr>
               <td class="text-muted">{{ lg.waktu }}</td>
               <td>
-                <span class="badge bg-light text-dark border"
-                  >{{ lg.jenis_item }}</span
-                >
+                <span class="badge bg-light text-dark border">{{ lg.jenis_item }}</span>
                 <strong>{{ lg.nama_item }}</strong>
               </td>
               <td>
-                {% set j_cls = {'masuk':'success', 'keluar':'danger',
-                'penyesuaian':'info text-dark'} %}
-                <span
-                  class="badge bg-{{ j_cls.get(lg.jenis_perubahan, 'secondary') }}"
-                  >{{ lg.jenis_perubahan }}</span
-                >
+                {% set j_cls = {'masuk':'success', 'keluar':'danger', 'penyesuaian':'info text-dark'} %}
+                <span class="badge bg-{{ j_cls.get(lg.jenis_perubahan, 'secondary') }}">{{ lg.jenis_perubahan }}</span>
               </td>
               <td class="text-end fw-semibold">{{ lg.jumlah|angka_stok }}</td>
               <td>{{ lg.keterangan }}</td>
