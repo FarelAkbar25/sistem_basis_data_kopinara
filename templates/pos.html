@@ -91,17 +91,7 @@
   }
 
   function addToCart(id, nama, harga, maxStok) {
-    const existing = cart.find(item => item.id === id);
-    if (existing) {
-      if (existing.qty >= existing.maxStok) return;
-      existing.qty += 1;
-    } else {
-      cart.push({ id, nama, harga, maxStok, qty: 1, catatan: '-' });
-    }
-    renderCart();
-  }
-
-  document.querySelectorAll('.btn-add-cart').forEach(btn => {
+      document.querySelectorAll('.btn-add-cart').forEach(btn => {
     btn.addEventListener('click', function () {
       const id = Number(this.dataset.id);
       const nama = this.dataset.nama;
@@ -110,9 +100,20 @@
       addToCart(id, nama, harga, maxStok);
     });
   });
+    const found = cart.find(i => i.id === id);
+    if (found) {
+      if (found.qty >= maxStok) {
+        alert('Jumlah melebihi sisa kuota menu (' + maxStok + ').');
+        return;
+      }
+      found.qty += 1;
+    } else {
+      cart.push({ id, nama, harga: Number(harga), qty: 1, catatan: '-' });
+    }
+    renderCart();
+  }
 
   function updateQty(idx, delta) {
-    if (delta > 0 && cart[idx].qty >= cart[idx].maxStok) return;
     cart[idx].qty += delta;
     if (cart[idx].qty <= 0) cart.splice(idx, 1);
     renderCart();
@@ -163,21 +164,6 @@
   }
 
   document.getElementById('uangDiterima').addEventListener('input', hitungKembalian);
-
-  document.getElementById('checkoutForm').addEventListener('submit', function (event) {
-    if (cart.length === 0) {
-      event.preventEvent();
-      alert('Keranjang masih kosong.');
-      return;
-    }
-
-    const total = cart.reduce((acc, item) => acc + item.harga * item.qty, 0);
-    const uangDiterima = Number(document.getElementById('uangDiterima').value || 0);
-    if (uangDiterima < total) {
-      event.preventDefault();
-      alert('Uang tunai tidak mencukupi.');
-    }
-  });
 
   document.getElementById('searchMenu').addEventListener('input', function () {
     const kw = this.value.toLowerCase();
