@@ -1,35 +1,24 @@
-# KopiNara POS — Sistem Point of Sale & Manajemen Inventaris Kafe
+# KopiNara POS – Sistem Point of Sale & Manajemen Inventaris Kafe
 
-Proyek **UAS Sistem Basis Data (SIF625202)** — Studi Kasus **SBD-05 (Point of Sale & Manajemen Restoran/Kafe)**.  
-Aplikasi web berbasis **Python (Flask)** dan **MySQL** yang mengintegrasikan transaksi kasir (_Point of Sale_), manajemen antrean pesanan, pemotongan/pengembalian stok bahan baku otomatis berbasis resep (_Bill of Materials_), serta laporan analitik agregasi untuk pemilik kafe (_Owner_).
-
----
+Proyek Ujian Akhir Semester (UAS) Mata Kuliah **Sistem Basis Data (SIF625202)** – Program Studi S1 Sistem Informasi, Universitas Lampung (Studi Kasus **SBD-05**).
 
 ## Fitur Utama & Arsitektur Basis Data
+- **8 Tabel Relasional (3NF):** `pengguna`, `kategori`, `produk`, `bahan_baku`, `resep` (tabel asosiatif M:N), `transaksi`, `detail_transaksi`, dan `perubahan_stok` (audit log).
+- **4 Database Views:** `v_laporan_penjualan`, `v_detail_penjualan` (5 tabel), `v_performa_produk` (4 tabel), dan `v_stok_bahan` (3 tabel).
+- **3 Triggers:** Validasi exclusive FK pada `perubahan_stok`, pemotongan kuota & stok bahan baku otomatis via `resep` saat penjualan (`SIGNAL SQLSTATE '45000'` jika bahan kurang), serta pengembalian stok otomatis saat pembatalan.
+- **Stored Procedure & Function:** `sp_rekap_omset_periode` dan `fn_porsi_tersedia`.
+- **Keamanan & ACID:** Parameterized Query (`%s`), password hash `PBKDF2-SHA256`, serta `COMMIT`/`ROLLBACK` atomik pada transaksi kasir.
 
-- **Skema Relasional Ternormalisasi (8 Tabel – 3NF):** `pengguna`, `kategori`, `produk`, `bahan_baku`, `resep` (relasi M:N produk–bahan), `transaksi`, `detail_transaksi`, dan `log_stok`.
-- **Integritas & Constraint Ketat:** Penerapan `PRIMARY KEY`, `FOREIGN KEY` (`ON DELETE RESTRICT` / `CASCADE`), `UNIQUE`, `NOT NULL`, `CHECK`, dan presisi `DECIMAL(12,4)` untuk takaran bahan baku.
-- **Fitur Lanjutan DBMS:**
-  - **4 View:** `v_laporan_penjualan`, `v_detail_penjualan`, `v_performa_produk`, dan `v_stok_bahan`.
-  - **3 Trigger Otomatis:** Pemotongan stok bahan baku saat item terjual, validasi kecukupan stok resep sebelum transaksi diproses, dan pengembalian stok otomatis saat pesanan berstatus `Diproses` dibatalkan.
-  - **Stored Procedure & Function:** `sp_rekap_omset_periode` untuk rekapitulasi penjualan berkala dan `fn_porsi_tersedia` untuk menghitung estimasi porsi siap jual berdasarkan stok bahan baku terkini.
-- **Keamanan & Transaksi ACID:** Seluruh kueri SQL menggunakan _Prepared Statement_ (`%s`), _password hashing_ `PBKDF2-SHA256`, pembatasan hak akses berbasis peran (`Kasir` vs `Owner`), serta kontrol transaksi `COMMIT` dan `ROLLBACK`.
+## Cara Menjalankan Proyek di Komputer Lokal
 
----
-
-## Struktur Direktori
-
-```text
-sistem_basis_data_kopinara/
-├── database/
-│   ├── kopinara_db.sql               # Skema lengkap + trigger + view + SP/func + data sampel
-│   ├── kopinara_db_demo_kosong.sql   # Skema + data master tanpa riwayat transaksi
-│   └── query_demo.sql                # Kueri skenario pengujian & live demo SQL
-├── docs/                             # Dokumen Laporan Teknis & Salindia Presentasi
-├── templates/                        # 9 antarmuka HTML (Kasir & Owner)
-├── .env.example                      # Contoh konfigurasi environment database
-├── app.py                            # Backend utama Flask
-├── db.py                             # Modul koneksi & helper Prepared Statement
-├── requirements.txt                  # Dependensi Python
-└── README.md                         # Panduan instalasi & penggunaan
-```
+1. **Siapkan Database MySQL (Laragon / XAMPP):**
+   - Jalankan layanan **MySQL** (port `3306`).
+   - Buka **HeidiSQL** atau **phpMyAdmin**, lalu impor file `database/kopinara_db.sql`.
+2. **Konfigurasi Environment (Opsional):**
+   - Salin `.env.example` menjadi `.env` jika username/password MySQL berbeda dari default (`root` tanpa password).
+3. **Instal Dependensi & Jalankan Aplikasi:**
+   ```bash
+   python -m venv venv
+   venv\Scripts\activate
+   pip install -r requirements.txt
+   python app.py

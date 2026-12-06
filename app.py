@@ -36,15 +36,15 @@ app.secret_key = os.environ.get("SECRET_KEY", "dev-only-ganti-di-produksi")
 # ============================================================================
 # KONSTANTA BATAS INPUT (ANTI OVERFLOW / DATA MEMBLUDAK)
 # ============================================================================
-MAX_HARGA_PRODUK = Decimal("10000000")       # Maks Rp 10.000.000 per item menu
-MIN_HARGA_PRODUK = Decimal("1000")           # Min Rp 1.000 per item menu
-MAX_STOK_KUOTA_PRODUK = 2000                 # Maks 2.000 porsi kuota per menu
-MAX_TAMBAH_KUOTA_SEKALI = 500                # Maks 500 porsi per sekali restock
-MAX_STOK_GUDANG = Decimal("100000")          # Maks 100.000 satuan di gudang
-MAX_MUTASI_SEKALI = Decimal("50000")         # Maks 50.000 satuan per sekali mutasi
-MAX_UANG_DITERIMA = Decimal("100000000")     # Maks Rp 100.000.000 pembayaran tunai
-MAX_QTY_PER_ITEM = 100                       # Maks 100 porsi per baris item keranjang
-MAX_JENIS_ITEM_KERANJANG = 50                # Maks 50 jenis menu dalam 1 transaksi
+MAX_HARGA_PRODUK = Decimal("10000000")
+MIN_HARGA_PRODUK = Decimal("1000")
+MAX_STOK_KUOTA_PRODUK = 2000
+MAX_TAMBAH_KUOTA_SEKALI = 500
+MAX_STOK_GUDANG = Decimal("100000")
+MAX_MUTASI_SEKALI = Decimal("50000")
+MAX_UANG_DITERIMA = Decimal("100000000")
+MAX_QTY_PER_ITEM = 100
+MAX_JENIS_ITEM_KERANJANG = 50
 
 
 # ============================================================================
@@ -52,8 +52,7 @@ MAX_JENIS_ITEM_KERANJANG = 50                # Maks 50 jenis menu dalam 1 transa
 # ============================================================================
 @contextmanager
 def transaction():
-    """Satu unit kerja atomik: semua perintah di dalam blok `with` di-COMMIT
-    bersama-sama, atau di-ROLLBACK seluruhnya bila ada exception."""
+    """Satu unit kerja atomik: COMMIT bersama atau ROLLBACK seluruhnya bila error."""
     conn = get_connection(autocommit=False)
     try:
         cur = get_cursor(conn)
@@ -70,14 +69,13 @@ def transaction():
 # HELPER VALIDASI & SANITASI INPUT
 # ============================================================================
 def parse_int_strict(raw_val, field_label, min_val=None, max_val=None):
-    """Memvalidasi input bilangan bulat secara ketat."""
     if raw_val is None:
         raise ValueError(f"Kolom '{field_label}' wajib diisi.")
     text = str(raw_val).strip()
     if not text:
         raise ValueError(f"Kolom '{field_label}' tidak boleh kosong.")
     if not re.fullmatch(r"-?\d+", text):
-        raise ValueError(f"Input '{field_label}' harus berupa angka bulat yang valid (bukan huruf/simbol).")
+        raise ValueError(f"Input '{field_label}' harus berupa angka bulat yang valid.")
     val = int(text)
     if min_val is not None and val < min_val:
         raise ValueError(f"Nilai '{field_label}' minimal adalah {min_val:,}.".replace(",", "."))
@@ -87,7 +85,6 @@ def parse_int_strict(raw_val, field_label, min_val=None, max_val=None):
 
 
 def parse_decimal_strict(raw_val, field_label, min_val=None, max_val=None, allow_decimal=True, decimals=2):
-    """Memvalidasi input angka nominal/desimal secara ketat."""
     if raw_val is None:
         raise ValueError(f"Kolom '{field_label}' wajib diisi.")
     text = str(raw_val).strip().replace(",", ".")
@@ -96,7 +93,7 @@ def parse_decimal_strict(raw_val, field_label, min_val=None, max_val=None, allow
     pattern = rf"-?\d+(?:\.\d{{1,{decimals}}})?" if allow_decimal else r"-?\d+"
     if not re.fullmatch(pattern, text):
         aturan = f"angka desimal maksimal {decimals} digit di belakang koma" if allow_decimal else "angka bulat"
-        raise ValueError(f"Input '{field_label}' tidak valid. Harus berupa {aturan} (tanpa huruf/simbol).")
+        raise ValueError(f"Input '{field_label}' tidak valid. Harus berupa {aturan}.")
     try:
         val = Decimal(text)
     except InvalidOperation:
@@ -111,7 +108,6 @@ def parse_decimal_strict(raw_val, field_label, min_val=None, max_val=None, allow
 
 
 def parse_text_strict(raw_val, field_label, min_len=1, max_len=100, pattern=None, pattern_msg=None):
-    """Memvalidasi panjang & format teks."""
     text = str(raw_val or "").strip()
     if len(text) < min_len:
         raise ValueError(f"Kolom '{field_label}' minimal {min_len} karakter.")
@@ -123,7 +119,6 @@ def parse_text_strict(raw_val, field_label, min_len=1, max_len=100, pattern=None
 
 
 def format_db_error(err):
-    """Mengubah pesan error MySQL menjadi peringatan ramah pengguna."""
     msg = getattr(err, "msg", None) or (err.args[1] if len(err.args) > 1 else str(err))
     msg = str(msg)
     lower = msg.lower()
@@ -140,9 +135,9 @@ def format_db_error(err):
     return msg
 
 
-# ============================================================================
-# TEMPLATE FILTER FORMAT RUPIAH & ANGKA BERSIH
-# ============================================================================
+# ----------------------------------------------------------------------------
+# TEMPLATE FILTER & CONTEXT PROCESSOR
+# ----------------------------------------------------------------------------
 @app.template_filter("rupiah")
 def format_rupiah(value):
     if value is None:
@@ -167,17 +162,10 @@ def format_angka_stok(value):
         return str(value)
 
 
-# ============================================================================
-# CONTEXT PROCESSOR: NOTIFIKASI GUDANG REAL-TIME UNTUK OWNER
-# ============================================================================
 @app.context_processor
 def inject_owner_notifications():
     if session.get("role") != "owner":
-        return {
-            "notif_stok_kosong": [],
-            "notif_stok_menipis": [],
-            "notif_total_gudang": 0,
-        }
+        return {"notif_stok_kosong": [], "notif_stok_menipis": [], "notif_total_gudang": 0}
     try:
         stok_kosong = query_all(
             "SELECT id, nama_bahan, satuan, stok_gudang, stok_minimum FROM v_stok_bahan WHERE status_stok = 'kosong' ORDER BY nama_bahan ASC"
@@ -191,16 +179,12 @@ def inject_owner_notifications():
             "notif_total_gudang": len(stok_kosong) + len(stok_menipis),
         }
     except Exception:
-        return {
-            "notif_stok_kosong": [],
-            "notif_stok_menipis": [],
-            "notif_total_gudang": 0,
-        }
+        return {"notif_stok_kosong": [], "notif_stok_menipis": [], "notif_total_gudang": 0}
 
 
-# ============================================================================
-# DECORATOR HAK AKSES (PEMISAHAN TEGAS KASIR VS OWNER)
-# ============================================================================
+# ----------------------------------------------------------------------------
+# DECORATOR HAK AKSES (KASIR VS OWNER)
+# ----------------------------------------------------------------------------
 def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -208,7 +192,6 @@ def login_required(f):
             flash("Silakan login terlebih dahulu untuk mengakses sistem.", "warning")
             return redirect(url_for("login"))
         return f(*args, **kwargs)
-
     return decorated
 
 
@@ -222,7 +205,6 @@ def kasir_required(f):
             flash("Halaman ini khusus untuk operasional Kasir.", "info")
             return redirect(url_for("laporan"))
         return f(*args, **kwargs)
-
     return decorated
 
 
@@ -236,19 +218,16 @@ def owner_required(f):
             flash("Akses ditolak! Halaman ini khusus untuk Owner.", "danger")
             return redirect(url_for("pos"))
         return f(*args, **kwargs)
-
     return decorated
 
 
-# ============================================================================
-# RUTE AUTENTIKASI (LOGIN / LOGOUT)
-# ============================================================================
+# ----------------------------------------------------------------------------
+# RUTE AUTENTIKASI
+# ----------------------------------------------------------------------------
 @app.route("/")
 def index():
     if "user_id" in session:
-        if session.get("role") == "owner":
-            return redirect(url_for("laporan"))
-        return redirect(url_for("pos"))
+        return redirect(url_for("laporan") if session.get("role") == "owner" else url_for("pos"))
     return redirect(url_for("login"))
 
 
@@ -280,11 +259,8 @@ def login():
                 session["username"] = user["username"]
                 session["role"] = user["role"]
                 flash(f"Selamat datang, {user['nama']}!", "success")
-                if user["role"] == "owner":
-                    return redirect(url_for("laporan"))
-                return redirect(url_for("pos"))
-            else:
-                flash("Username atau password tidak sesuai.", "danger")
+                return redirect(url_for("laporan") if user["role"] == "owner" else url_for("pos"))
+            flash("Username atau password tidak sesuai.", "danger")
         except Exception as e:
             flash(
                 f"Gagal terhubung ke database MySQL. Pastikan MySQL aktif & kopinara_db sudah diimpor. Detail: {e}",
@@ -301,9 +277,9 @@ def logout():
     return redirect(url_for("login"))
 
 
-# ============================================================================
-# RUTE KHUSUS KASIR: POINT OF SALE (POS) DENGAN ACID TRANSACTION
-# ============================================================================
+# ----------------------------------------------------------------------------
+# RUTE KASIR: POS & CHECKOUT (ACID TRANSACTION)
+# ----------------------------------------------------------------------------
 @app.route("/pos", methods=["GET"])
 @kasir_required
 def pos():
@@ -317,12 +293,7 @@ def pos():
         ORDER BY p.id_kategori ASC, p.nama_produk ASC
         """
     )
-
-    return render_template(
-        "pos.html",
-        kategori_list=kategori_list,
-        produk_list=produk_list,
-    )
+    return render_template("pos.html", kategori_list=kategori_list, produk_list=produk_list)
 
 
 @app.route("/pos/checkout", methods=["POST"])
@@ -367,7 +338,6 @@ def pos_checkout():
     conn = get_connection(autocommit=False)
     try:
         cur = get_cursor(conn)
-
         total_bayar = Decimal("0")
         validated_items = []
         seen_products = set()
@@ -425,14 +395,7 @@ def pos_checkout():
             (kode_trx, id_kasir, tipe_pesanan, total_bayar, uang_diterima, kembalian, status_pesanan, tanggal_trx)
             VALUES (%s, %s, %s, %s, %s, %s, 'Diproses', NOW())
             """,
-            (
-                kode_trx,
-                session["user_id"],
-                tipe_pesanan,
-                total_bayar,
-                uang_diterima,
-                kembalian,
-            ),
+            (kode_trx, session["user_id"], tipe_pesanan, total_bayar, uang_diterima, kembalian),
         )
         trx_id = cur.lastrowid
 
@@ -442,14 +405,7 @@ def pos_checkout():
                 INSERT INTO detail_transaksi (id_transaksi, id_produk, qty, harga_satuan, catatan, subtotal)
                 VALUES (%s, %s, %s, %s, %s, %s)
                 """,
-                (
-                    trx_id,
-                    v["id_produk"],
-                    v["qty"],
-                    v["harga_satuan"],
-                    v["catatan"],
-                    v["subtotal"],
-                ),
+                (trx_id, v["id_produk"], v["qty"], v["harga_satuan"], v["catatan"], v["subtotal"]),
             )
 
         conn.commit()
@@ -465,9 +421,9 @@ def pos_checkout():
         conn.close()
 
 
-# ============================================================================
-# RUTE CETAK STRUK PEMBAYARAN (KASIR & OWNER)
-# ============================================================================
+# ----------------------------------------------------------------------------
+# RUTE STRUK & ANTREAN PESANAN
+# ----------------------------------------------------------------------------
 @app.route("/struk/<int:trx_id>")
 @login_required
 def struk(trx_id):
@@ -491,9 +447,6 @@ def struk(trx_id):
     return render_template("struk.html", header=header, items=items, back_url=back_url, back_label=back_label)
 
 
-# ============================================================================
-# RUTE KHUSUS KASIR: ANTREAN PESANAN
-# ============================================================================
 @app.route("/antrean")
 @kasir_required
 def antrean():
@@ -506,7 +459,6 @@ def antrean():
         LIMIT 30
         """
     )
-
     order_details = {}
     for o in orders:
         order_details[o["id"]] = query_all(
@@ -518,7 +470,6 @@ def antrean():
             """,
             (o["id"],),
         )
-
     return render_template("antrean.html", orders=orders, order_details=order_details)
 
 
@@ -546,7 +497,6 @@ def update_status_antrean(trx_id):
             raise ValueError("Transaksi yang sudah 'Selesai' tidak dapat dibatalkan karena bahan baku telah digunakan.")
 
         cur.execute("UPDATE transaksi SET status_pesanan = %s WHERE id = %s", (status_baru, trx_id))
-
         conn.commit()
         cur.close()
         flash(f"Status pesanan {trx['kode_trx']} diperbarui menjadi '{status_baru}'.", "success")
@@ -559,9 +509,9 @@ def update_status_antrean(trx_id):
     return redirect(url_for("antrean"))
 
 
-# ============================================================================
-# RUTE KHUSUS OWNER: DASHBOARD PEMILIK USAHA & LAPORAN PENJUALAN
-# ============================================================================
+# ----------------------------------------------------------------------------
+# RUTE OWNER: LAPORAN PENJUALAN, VOID & EKSPOR CSV
+# ----------------------------------------------------------------------------
 def parse_date_safe(raw_date, fallback_str):
     try:
         datetime.strptime(raw_date, "%Y-%m-%d")
@@ -571,7 +521,6 @@ def parse_date_safe(raw_date, fallback_str):
 
 
 def like_escape(text):
-    """Escape karakter wildcard LIKE agar input pengguna dibaca literal."""
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
@@ -689,9 +638,7 @@ def laporan():
         chart_values=chart_values,
         dine_in_count=dine_in_count,
         takeaway_count=takeaway_count,
-        q=q,
-        f_status=f_status,
-        f_tipe=f_tipe,
+        q=q, f_status=f_status, f_tipe=f_tipe,
         min_qty=min_qty,
         rekap_kategori=rekap_kategori,
         menu_terlaris=menu_terlaris,
@@ -701,7 +648,6 @@ def laporan():
 @app.route("/laporan/void/<int:trx_id>", methods=["POST"])
 @owner_required
 def owner_void_transaksi(trx_id):
-    """Owner membatalkan (void) transaksi berjalan yang salah input & mengembalikan stok."""
     tgl_mulai = request.form.get("tgl_mulai", date.today().strftime("%Y-%m-%d"))
     tgl_selesai = request.form.get("tgl_selesai", date.today().strftime("%Y-%m-%d"))
 
@@ -718,7 +664,6 @@ def owner_void_transaksi(trx_id):
             raise ValueError("Transaksi berstatus 'Selesai' tidak dapat di-void karena pesanan telah disajikan.")
 
         cur.execute("UPDATE transaksi SET status_pesanan = 'Dibatalkan' WHERE id = %s", (trx_id,))
-
         conn.commit()
         cur.close()
         flash(f"Transaksi {trx['kode_trx']} berhasil dibatalkan (Void); kuota menu & stok bahan baku dikembalikan oleh trigger.", "success")
@@ -751,46 +696,21 @@ def export_laporan_csv():
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(
-        [
-            "Kode Transaksi",
-            "Tanggal",
-            "Kasir",
-            "Tipe Pesanan",
-            "Total Bayar",
-            "Uang Diterima",
-            "Kembalian",
-            "Status",
-        ]
-    )
+    writer.writerow(["Kode Transaksi", "Tanggal", "Kasir", "Tipe Pesanan", "Total Bayar", "Uang Diterima", "Kembalian", "Status"])
     for r in rows:
-        writer.writerow(
-            [
-                r["kode_trx"],
-                r["tanggal_trx"],
-                r["nama_kasir"],
-                r["tipe_pesanan"],
-                r["total_bayar"],
-                r["uang_diterima"],
-                r["kembalian"],
-                r["status_pesanan"],
-            ]
-        )
+        writer.writerow([r["kode_trx"], r["tanggal_trx"], r["nama_kasir"], r["tipe_pesanan"], r["total_bayar"], r["uang_diterima"], r["kembalian"], r["status_pesanan"]])
 
     return Response(
         output.getvalue(),
         mimetype="text/csv",
-        headers={
-            "Content-Disposition": f"attachment; filename=Laporan_KopiNara_{tgl_mulai}_sd_{tgl_selesai}.csv"
-        },
+        headers={"Content-Disposition": f"attachment; filename=Laporan_KopiNara_{tgl_mulai}_sd_{tgl_selesai}.csv"},
     )
 
 
-# ============================================================================
-# RUTE KHUSUS OWNER: MASTER MENU PRODUK & KATEGORI (CRUD RELASIONAL)
-# ============================================================================
+# ----------------------------------------------------------------------------
+# RUTE OWNER: KELOLA MENU, RESEP & INVENTARIS BAHAN BAKU
+# ----------------------------------------------------------------------------
 def catat_log_stok(cur, jenis_item, id_item, jenis, jumlah, keterangan):
-    """Menulis audit log perubahan_stok. jenis_item: 'produk' atau 'bahan'."""
     kolom = "id_produk" if jenis_item == "produk" else "id_bahan"
     cur.execute(
         f"INSERT INTO perubahan_stok ({kolom}, jenis_perubahan, jumlah, keterangan, waktu) "
@@ -808,19 +728,10 @@ def kelola_menu():
             if action == "tambah":
                 nama_produk = parse_text_strict(request.form.get("nama_produk"), "Nama Menu", min_len=2, max_len=100)
                 id_kategori = parse_int_strict(request.form.get("id_kategori"), "Kategori", min_val=1)
-                harga = parse_decimal_strict(
-                    request.form.get("harga"),
-                    "Harga Jual",
-                    min_val=MIN_HARGA_PRODUK,
-                    max_val=MAX_HARGA_PRODUK,
-                    allow_decimal=False,
-                )
-                stok_kuota = parse_int_strict(
-                    request.form.get("stok_kuota"),
-                    "Kuota Porsi Harian",
-                    min_val=0,
-                    max_val=MAX_STOK_KUOTA_PRODUK,
-                )
+                harga = parse_decimal_strict(request.form.get("harga"), "Harga Jual",
+                    min_val=MIN_HARGA_PRODUK, max_val=MAX_HARGA_PRODUK, allow_decimal=False)
+                stok_kuota = parse_int_strict(request.form.get("stok_kuota"), "Kuota Porsi Harian",
+                    min_val=0, max_val=MAX_STOK_KUOTA_PRODUK)
 
                 with transaction() as cur:
                     cur.execute(
@@ -833,13 +744,8 @@ def kelola_menu():
 
             elif action == "update_harga":
                 prod_id = parse_int_strict(request.form.get("id_produk"), "ID Produk", min_val=1)
-                harga_baru = parse_decimal_strict(
-                    request.form.get("harga_baru"),
-                    "Harga Jual Baru",
-                    min_val=MIN_HARGA_PRODUK,
-                    max_val=MAX_HARGA_PRODUK,
-                    allow_decimal=False,
-                )
+                harga_baru = parse_decimal_strict(request.form.get("harga_baru"), "Harga Jual Baru",
+                    min_val=MIN_HARGA_PRODUK, max_val=MAX_HARGA_PRODUK, allow_decimal=False)
                 prod = query_one("SELECT nama_produk FROM produk WHERE id = %s", (prod_id,))
                 if not prod:
                     raise ValueError("Produk tidak ditemukan.")
@@ -848,12 +754,8 @@ def kelola_menu():
 
             elif action == "restock":
                 prod_id = parse_int_strict(request.form.get("id_produk"), "ID Produk", min_val=1)
-                tambah_kuota = parse_int_strict(
-                    request.form.get("tambah_kuota"),
-                    "Jumlah Tambah Kuota",
-                    min_val=1,
-                    max_val=MAX_TAMBAH_KUOTA_SEKALI,
-                )
+                tambah_kuota = parse_int_strict(request.form.get("tambah_kuota"), "Jumlah Tambah Kuota",
+                    min_val=1, max_val=MAX_TAMBAH_KUOTA_SEKALI)
                 with transaction() as cur:
                     cur.execute("SELECT nama_produk, stok_kuota FROM produk WHERE id = %s FOR UPDATE", (prod_id,))
                     prod = cur.fetchone()
@@ -947,18 +849,13 @@ def kelola_menu():
         "menu.html",
         kategori_list=kategori_list,
         produk_list=produk_list,
-        q=q,
-        f_kat=f_kat,
-        f_status=f_status,
+        q=q, f_kat=f_kat, f_status=f_status,
         max_stok_kuota=MAX_STOK_KUOTA_PRODUK,
         max_tambah_kuota=MAX_TAMBAH_KUOTA_SEKALI,
         max_harga=int(MAX_HARGA_PRODUK),
     )
 
 
-# ============================================================================
-# RUTE KHUSUS OWNER: RESEP (TABEL ASOSIATIF M:N PRODUK <-> BAHAN BAKU)
-# ============================================================================
 @app.route("/resep", methods=["GET", "POST"])
 @owner_required
 def kelola_resep():
@@ -969,14 +866,8 @@ def kelola_resep():
             id_produk = parse_int_strict(request.form.get("id_produk"), "Menu", min_val=1)
             if action == "simpan":
                 id_bahan = parse_int_strict(request.form.get("id_bahan"), "Bahan Baku", min_val=1)
-                jumlah = parse_decimal_strict(
-                    request.form.get("jumlah_pakai"),
-                    "Jumlah Pakai per Porsi",
-                    min_val=Decimal("0.0001"),
-                    max_val=Decimal("1000"),
-                    allow_decimal=True,
-                    decimals=4,
-                )
+                jumlah = parse_decimal_strict(request.form.get("jumlah_pakai"), "Jumlah Pakai per Porsi",
+                    min_val=Decimal("0.0001"), max_val=Decimal("1000"), allow_decimal=True, decimals=4)
                 execute_query(
                     "INSERT INTO resep (id_produk, id_bahan, jumlah_pakai) VALUES (%s, %s, %s) "
                     "ON DUPLICATE KEY UPDATE jumlah_pakai = VALUES(jumlah_pakai)",
@@ -1018,20 +909,11 @@ def kelola_resep():
                 (pilih_id,),
             )
     bahan_list = query_all("SELECT id, nama_bahan, satuan FROM bahan_baku ORDER BY nama_bahan ASC")
-    return render_template(
-        "resep.html",
-        daftar_menu=daftar_menu,
-        menu_dipilih=menu_dipilih,
-        resep_list=resep_list,
-        bahan_list=bahan_list,
-    )
+    return render_template("resep.html", daftar_menu=daftar_menu, menu_dipilih=menu_dipilih,
+                           resep_list=resep_list, bahan_list=bahan_list)
 
 
-# ============================================================================
-# RUTE KHUSUS OWNER: INVENTARIS BAHAN BAKU GUDANG & RIWAYAT MUTASI STOK
-# ============================================================================
 def mutasi_bahan(cur, id_bahan, jenis, jumlah, keterangan):
-    """Mutasi manual stok bahan: baca (dikunci) -> validasi -> UPDATE -> log."""
     cur.execute("SELECT nama_bahan, satuan, stok_gudang FROM bahan_baku WHERE id = %s FOR UPDATE", (id_bahan,))
     bahan = cur.fetchone()
     if not bahan:
@@ -1044,9 +926,7 @@ def mutasi_bahan(cur, id_bahan, jenis, jumlah, keterangan):
     else:
         if stok_lama + jumlah > MAX_STOK_GUDANG:
             sisa = max(Decimal("0"), MAX_STOK_GUDANG - stok_lama)
-            raise ValueError(
-                f"Stok masuk ditolak! Melebihi kapasitas gudang {MAX_STOK_GUDANG:,} {bahan['satuan']} (sisa kapasitas: {sisa:,.2f}).".replace(",", ".")
-            )
+            raise ValueError(f"Stok masuk ditolak! Melebihi kapasitas gudang {MAX_STOK_GUDANG:,} {bahan['satuan']} (sisa kapasitas: {sisa:,.2f}).".replace(",", "."))
         cur.execute("UPDATE bahan_baku SET stok_gudang = stok_gudang + %s WHERE id = %s", (jumlah, id_bahan))
     catat_log_stok(cur, "bahan", id_bahan, jenis, jumlah, keterangan)
     return bahan
@@ -1063,13 +943,8 @@ def inventaris():
                 jenis = request.form.get("jenis_perubahan", "").strip()
                 if jenis not in ("masuk", "keluar"):
                     raise ValueError("Jenis mutasi harus berupa 'masuk' atau 'keluar'.")
-                jumlah = parse_decimal_strict(
-                    request.form.get("jumlah"),
-                    "Jumlah Mutasi",
-                    min_val=Decimal("0.01"),
-                    max_val=MAX_MUTASI_SEKALI,
-                    allow_decimal=True,
-                )
+                jumlah = parse_decimal_strict(request.form.get("jumlah"), "Jumlah Mutasi",
+                    min_val=Decimal("0.01"), max_val=MAX_MUTASI_SEKALI, allow_decimal=True)
                 if action == "mutasi":
                     ket = parse_text_strict(request.form.get("keterangan"), "Keterangan Mutasi", min_len=3, max_len=200)
                 else:
@@ -1080,28 +955,12 @@ def inventaris():
 
             elif action == "tambah_bahan":
                 nama_bahan = parse_text_strict(request.form.get("nama_bahan"), "Nama Bahan Baku", min_len=2, max_len=100)
-                satuan = parse_text_strict(
-                    request.form.get("satuan"),
-                    "Satuan",
-                    min_len=1,
-                    max_len=20,
-                    pattern=r"[A-Za-z0-9/\s-]+",
-                    pattern_msg="Satuan hanya boleh berisi huruf atau angka (contoh: gram, ml, pcs).",
-                )
-                stok_gudang = parse_decimal_strict(
-                    request.form.get("stok_gudang"),
-                    "Stok Awal",
-                    min_val=Decimal("0"),
-                    max_val=MAX_STOK_GUDANG,
-                    allow_decimal=True,
-                )
-                stok_minimum = parse_decimal_strict(
-                    request.form.get("stok_minimum"),
-                    "Batas Minimum Alert",
-                    min_val=Decimal("0"),
-                    max_val=MAX_MUTASI_SEKALI,
-                    allow_decimal=True,
-                )
+                satuan = parse_text_strict(request.form.get("satuan"), "Satuan", min_len=1, max_len=20,
+                    pattern=r"[A-Za-z0-9/\s-]+", pattern_msg="Satuan hanya boleh berisi huruf atau angka.")
+                stok_gudang = parse_decimal_strict(request.form.get("stok_gudang"), "Stok Awal",
+                    min_val=Decimal("0"), max_val=MAX_STOK_GUDANG, allow_decimal=True)
+                stok_minimum = parse_decimal_strict(request.form.get("stok_minimum"), "Batas Minimum Alert",
+                    min_val=Decimal("0"), max_val=MAX_MUTASI_SEKALI, allow_decimal=True)
                 with transaction() as cur:
                     cur.execute(
                         "INSERT INTO bahan_baku (nama_bahan, satuan, stok_gudang, stok_minimum) VALUES (%s, %s, %s, %s)",
@@ -1114,21 +973,10 @@ def inventaris():
             elif action == "ubah_bahan":
                 id_bahan = parse_int_strict(request.form.get("id_bahan"), "Bahan Baku", min_val=1)
                 nama_bahan = parse_text_strict(request.form.get("nama_bahan"), "Nama Bahan Baku", min_len=2, max_len=100)
-                satuan = parse_text_strict(
-                    request.form.get("satuan"),
-                    "Satuan",
-                    min_len=1,
-                    max_len=20,
-                    pattern=r"[A-Za-z0-9/\s-]+",
-                    pattern_msg="Satuan hanya boleh berisi huruf atau angka.",
-                )
-                stok_minimum = parse_decimal_strict(
-                    request.form.get("stok_minimum"),
-                    "Batas Minimum Alert",
-                    min_val=Decimal("0"),
-                    max_val=MAX_MUTASI_SEKALI,
-                    allow_decimal=True,
-                )
+                satuan = parse_text_strict(request.form.get("satuan"), "Satuan", min_len=1, max_len=20,
+                    pattern=r"[A-Za-z0-9/\s-]+", pattern_msg="Satuan hanya boleh berisi huruf atau angka.")
+                stok_minimum = parse_decimal_strict(request.form.get("stok_minimum"), "Batas Minimum Alert",
+                    min_val=Decimal("0"), max_val=MAX_MUTASI_SEKALI, allow_decimal=True)
                 execute_query(
                     "UPDATE bahan_baku SET nama_bahan = %s, satuan = %s, stok_minimum = %s WHERE id = %s",
                     (nama_bahan, satuan, stok_minimum, id_bahan),
@@ -1171,9 +1019,8 @@ def inventaris():
         where.append("status_stok = %s")
         params.append(f_stok)
     bahan_list = query_all(
-        "SELECT * FROM v_stok_bahan WHERE "
-        + " AND ".join(where)
-        + " ORDER BY FIELD(status_stok, 'kosong', 'menipis', 'aman'), nama_bahan ASC",
+        "SELECT * FROM v_stok_bahan WHERE " + " AND ".join(where) +
+        " ORDER BY FIELD(status_stok, 'kosong', 'menipis', 'aman'), nama_bahan ASC",
         tuple(params),
     )
     semua_bahan = query_all("SELECT id, nama_bahan, satuan, stok_gudang FROM bahan_baku ORDER BY nama_bahan ASC")
@@ -1195,8 +1042,7 @@ def inventaris():
         semua_bahan=semua_bahan,
         log_stok=log_stok,
         pilih_bahan_id=pilih_bahan_id,
-        q=q,
-        f_stok=f_stok,
+        q=q, f_stok=f_stok,
         max_stok_gudang=int(MAX_STOK_GUDANG),
         max_mutasi_sekali=int(MAX_MUTASI_SEKALI),
     )
