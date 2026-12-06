@@ -166,7 +166,7 @@
 
   document.getElementById('checkoutForm').addEventListener('submit', function (event) {
     if (cart.length === 0) {
-      event.preventEvent();
+      event.preventDefault();
       alert('Keranjang masih kosong.');
       return;
     }
