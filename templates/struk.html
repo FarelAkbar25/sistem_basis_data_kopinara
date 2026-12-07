@@ -13,6 +13,7 @@
         <div class="d-flex justify-content-between"><span>Waktu:</span><span>{{ header.tanggal_trx }}</span></div>
         <div class="d-flex justify-content-between"><span>Kasir:</span><span>{{ header.nama_kasir }}</span></div>
         <div class="d-flex justify-content-between"><span>Tipe / Status:</span><span>{{ header.tipe_pesanan }} ({{ header.status_pesanan }})</span></div>
+        <div class="d-flex justify-content-between"><span>Pembayaran:</span><strong>{{ header.metode_pembayaran or 'Tunai' }}</strong></div>
       </div>
 
       <table class="table table-sm small border-top border-bottom">
@@ -35,8 +36,12 @@
 
       <div class="small mb-3">
         <div class="d-flex justify-content-between fw-bold fs-6"><span>Total Bayar</span><span>{{ header.total_bayar|rupiah }}</span></div>
+        {% if (header.metode_pembayaran or 'Tunai') == 'Tunai' %}
         <div class="d-flex justify-content-between"><span>Tunai Diterima</span><span>{{ header.uang_diterima|rupiah }}</span></div>
         <div class="d-flex justify-content-between text-success fw-semibold"><span>Kembalian</span><span>{{ header.kembalian|rupiah }}</span></div>
+        {% else %}
+        <div class="d-flex justify-content-between text-success fw-semibold"><span>Dibayar ({{ header.metode_pembayaran }})</span><span>{{ header.uang_diterima|rupiah }}</span></div>
+        {% endif %}
       </div>
 
       <div class="d-flex gap-2 no-print">
