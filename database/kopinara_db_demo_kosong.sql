@@ -6,6 +6,9 @@
 -- VARIAN   : DENGAN DATA TRANSAKSI CONTOH (Default)
 -- ============================================================================
 
+-- Skema final: transaksi.metode_pembayaran (Tunai/QRIS/Kartu Debit-Kredit/Transfer-E-Wallet)
+-- dan view v_laporan_penjualan memuat kolom tersebut (dipakai struk & laporan).
+
 DROP DATABASE IF EXISTS kopinara_db;
 CREATE DATABASE kopinara_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE kopinara_db;
@@ -65,6 +68,7 @@ CREATE TABLE transaksi (
     kode_trx VARCHAR(30) NOT NULL UNIQUE,
     id_kasir INT NOT NULL,
     tipe_pesanan ENUM('Dine-In','Takeaway') NOT NULL DEFAULT 'Dine-In',
+    metode_pembayaran ENUM('Tunai','QRIS','Kartu Debit/Kredit','Transfer / E-Wallet') NOT NULL DEFAULT 'Tunai',
     total_bayar DECIMAL(12,2) NOT NULL CHECK (total_bayar >= 0),
     uang_diterima DECIMAL(12,2) NOT NULL CHECK (uang_diterima >= 0),
     kembalian DECIMAL(12,2) NOT NULL DEFAULT 0 CHECK (kembalian >= 0),
@@ -298,7 +302,7 @@ DELIMITER ;
 -- ============================================================================
 CREATE OR REPLACE VIEW v_laporan_penjualan AS
 SELECT t.id, t.kode_trx, t.tanggal_trx, u.nama AS nama_kasir, t.tipe_pesanan,
-       t.total_bayar, t.uang_diterima, t.kembalian, t.status_pesanan
+       t.metode_pembayaran, t.total_bayar, t.uang_diterima, t.kembalian, t.status_pesanan
 FROM transaksi t
 JOIN pengguna u ON t.id_kasir = u.id;
 

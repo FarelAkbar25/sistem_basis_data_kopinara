@@ -22,3 +22,27 @@ Proyek Ujian Akhir Semester (UAS) Mata Kuliah **Sistem Basis Data (SIF625202)** 
    venv\Scripts\activate
    pip install -r requirements.txt
    python app.py
+## Akun Uji (Login)
+| Peran | Username | Password |
+|---|---|---|
+| Owner | `owner`, `owner2` | `owner123` |
+| Kasir | `kasir1` … `kasir13` | `kasir123` |
+
+Password tersimpan sebagai hash PBKDF2-SHA256 di tabel `pengguna`, bukan teks asli.
+
+## Berkas Database (`database/`)
+- `kopinara_db.sql` : skema lengkap + data contoh (20 transaksi). **Wajib diimpor pertama kali.**
+- `kopinara_db_demo_kosong.sql` : skema yang sama tanpa transaksi (demo dari nol).
+- `query_demo.sql` : kumpulan query untuk live demo (view, procedure, function, trigger, transaction, constraint).
+- `migrasi_metode_pembayaran.sql` : hanya bila database lama belum punya kolom `transaksi.metode_pembayaran`.
+
+## Menjaga Aplikasi dan Database Tetap Sinkron
+Setiap kali mengubah `app.py`, `templates/`, atau file `.sql`, jalankan:
+```bash
+python cek_sinkron.py
+```
+Skrip ini memeriksa (tanpa MySQL) bahwa kolom di `INSERT`, tabel/view di `FROM`/`JOIN`, variabel template, dan endpoint
+semuanya cocok dengan skema SQL. Jika ada masalah, skrip menampilkan daftarnya. **Ubah skema SQL lebih dulu bila fitur baru membutuhkan kolom baru.**
+
+Metode pembayaran yang didukung: `Tunai`, `QRIS`, `Kartu Debit/Kredit`, `Transfer / E-Wallet`
+(non-tunai langsung dicatat lunas: `uang_diterima` = `total_bayar`, `kembalian` = 0).

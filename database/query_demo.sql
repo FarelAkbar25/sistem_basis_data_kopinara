@@ -1,90 +1,68 @@
 -- ============================================================================
--- SKRIP PENGUJIAN & LIVE DEMO BASIS DATA - KOPINARA POS (SBD-05)
+-- QUERY DEMO UNTUK LIVE DEMO DI HEIDISQL / PHPMYADMIN (jalankan satu per satu)
 -- ============================================================================
 USE kopinara_db;
 
--- ----------------------------------------------------------------------------
--- 1. VERIFIKASI JUMLAH DATA SAMPEL (SYARAT MINIMAL 15-20 BARIS PER TABEL)
--- ----------------------------------------------------------------------------
-SELECT 'pengguna' AS nama_tabel, COUNT(*) AS jumlah_baris FROM pengguna
-UNION ALL SELECT 'kategori', COUNT(*) FROM kategori
-UNION ALL SELECT 'produk', COUNT(*) FROM produk
-UNION ALL SELECT 'bahan_baku', COUNT(*) FROM bahan_baku
-UNION ALL SELECT 'resep', COUNT(*) FROM resep
-UNION ALL SELECT 'transaksi', COUNT(*) FROM transaksi
-UNION ALL SELECT 'detail_transaksi', COUNT(*) FROM detail_transaksi
-UNION ALL SELECT 'log_stok', COUNT(*) FROM log_stok;
+-- 1. Struktur & relasi: tabel asosiatif resep (M:N)
+SELECT p.nama_produk, b.nama_bahan, r.jumlah_pakai, b.satuan
+FROM resep r JOIN produk p ON p.id = r.id_produk JOIN bahan_baku b ON b.id = r.id_bahan
+WHERE p.id = 2;
 
--- ----------------------------------------------------------------------------
--- 2. PENGUJIAN 4 VIEW (JOIN MULTI-TABEL & AGREGASI)
--- ----------------------------------------------------------------------------
--- a. Rekap laporan penjualan per transaksi
-SELECT * FROM v_laporan_penjualan ORDER BY waktu_transaksi DESC LIMIT 10;
+-- 2. View gabungan >= 3 tabel
+SELECT * FROM v_detail_penjualan LIMIT 10;      -- 5 tabel
+SELECT * FROM v_performa_produk ORDER BY total_terjual DESC LIMIT 5;  -- 4 tabel
+SELECT * FROM v_stok_bahan WHERE status_stok <> 'aman';               -- 3 tabel
 
--- b. Rincian item terjual gabungan 5 tabel (transaksi, detail, produk, kategori, pengguna)
-SELECT * FROM v_detail_penjualan LIMIT 10;
+-- 3. Stored Procedure & Function
+CALL sp_rekap_omset_periode(DATE_SUB(CURDATE(), INTERVAL 6 DAY), CURDATE());
+SELECT id, nama_produk, fn_porsi_tersedia(id) AS porsi_bisa_dibuat FROM produk;
 
--- c. Analisis performa & omset per produk
-SELECT * FROM v_performa_produk ORDER BY total_terjual DESC;
+-- 4. Agregasi GROUP BY + HAVING
+SELECT nama_kategori, SUM(qty) AS total_qty, SUM(subtotal) AS pendapatan,
+       MIN(harga_satuan) AS min_h, MAX(harga_satuan) AS max_h, AVG(harga_satuan) AS avg_h
+FROM v_detail_penjualan WHERE status_pesanan <> 'Dibatalkan'
+GROUP BY nama_kategori HAVING SUM(qty) >= 5 ORDER BY pendapatan DESC;
 
--- d. Pemantauan status ketersediaan stok bahan baku
-SELECT * FROM v_stok_bahan;
+-- 4b. Agregasi per metode pembayaran (kolom transaksi.metode_pembayaran)
+SELECT metode_pembayaran, COUNT(*) AS jumlah_trx, SUM(total_bayar) AS total
+FROM transaksi WHERE status_pesanan <> 'Dibatalkan'
+GROUP BY metode_pembayaran ORDER BY total DESC;
 
--- ----------------------------------------------------------------------------
--- 3. PENGUJIAN STORED PROCEDURE & STORED FUNCTION
--- ----------------------------------------------------------------------------
--- a. Memanggil Stored Procedure rekap omset pada rentang tanggal tertentu
-CALL sp_rekap_omset_periode('2026-01-01', '2026-12-31');
+-- 5. TRIGGER penjualan: lihat stok SEBELUM, insert 1 detail, lihat SESUDAH
+SELECT stok_kuota FROM produk WHERE id = 1;
+SELECT nama_bahan, stok_gudang FROM bahan_baku WHERE id IN (1,3,4,9);
+INSERT INTO transaksi (kode_trx, id_kasir, tipe_pesanan, metode_pembayaran, total_bayar, uang_diterima, kembalian)
+VALUES ('TRX-DEMO-01', 2, 'Dine-In', 'QRIS', 40000, 40000, 0);
+INSERT INTO detail_transaksi (id_transaksi, id_produk, qty, harga_satuan, subtotal)
+VALUES (LAST_INSERT_ID(), 1, 2, 20000, 40000);
+SELECT stok_kuota FROM produk WHERE id = 1;                              -- berkurang 2
+SELECT nama_bahan, stok_gudang FROM bahan_baku WHERE id IN (1,3,4,9);    -- ikut berkurang sesuai resep
+SELECT * FROM perubahan_stok ORDER BY id DESC LIMIT 6;                   -- audit log otomatis
 
--- b. Memanggil Stored Function kalkulasi porsi maksimal yang bisa dibuat dari stok resep
-SELECT
-    p.id,
-    p.nama_produk,
-    fn_porsi_tersedia(p.id) AS estimasi_porsi_tersedia
-FROM produk p
-ORDER BY p.id ASC;
+-- 6. TRIGGER pembatalan: kuota & bahan kembali
+UPDATE transaksi SET status_pesanan = 'Dibatalkan' WHERE kode_trx = 'TRX-DEMO-01';
+SELECT stok_kuota FROM produk WHERE id = 1;
+SELECT nama_bahan, stok_gudang FROM bahan_baku WHERE id IN (1,3,4,9);
 
--- ----------------------------------------------------------------------------
--- 4. PENGUJIAN TRIGGER OTOMATIS & ACID TRANSACTION (COMMIT / ROLLBACK)
--- ----------------------------------------------------------------------------
--- a. Cek stok bahan baku sebelum transaksi uji coba
-SELECT id, nama_bahan, stok, satuan FROM bahan_baku WHERE id IN (1, 2, 3);
-
--- b. Simulasi transaksi berhasil (memicu trg_after_insert_detail -> stok berkurang)
+-- 7. TRANSACTION: ROLLBACK membatalkan semua perubahan
 START TRANSACTION;
-
-INSERT INTO transaksi (kode_transaksi, id_kasir, nama_pelanggan, metode_pembayaran, total_harga, bayar, kembalian, status_pesanan)
-VALUES ('TRX-DEMO-001', 2, 'Pelanggan Demo', 'QRIS', 28000, 28000, 0, 'Diproses');
-
-SET @id_trx_demo = LAST_INSERT_ID();
-
-INSERT INTO detail_transaksi (id_transaksi, id_produk, jumlah, harga_satuan, subtotal)
-VALUES (@id_trx_demo, 1, 1, 28000, 28000);
-
-COMMIT;
-
--- Verifikasi perubahan stok & catatan audit log_stok otomatis
-SELECT id, nama_bahan, stok, satuan FROM bahan_baku WHERE id IN (1, 2, 3);
-SELECT * FROM log_stok ORDER BY id DESC LIMIT 5;
-
--- c. Simulasi pembatalan transaksi (memicu trg_after_update_transaksi_batal -> stok kembali)
-UPDATE transaksi
-SET status_pesanan = 'Dibatalkan'
-WHERE kode_transaksi = 'TRX-DEMO-001';
-
--- Verifikasi stok bahan baku kembali seperti semula
-SELECT id, nama_bahan, stok, satuan FROM bahan_baku WHERE id IN (1, 2, 3);
-SELECT * FROM log_stok ORDER BY id DESC LIMIT 5;
-
--- d. Simulasi ACID ROLLBACK ketika terjadi pelanggaran constraint / stok tidak mencukupi
-START TRANSACTION;
-
-INSERT INTO transaksi (kode_transaksi, id_kasir, nama_pelanggan, metode_pembayaran, total_harga, bayar, kembalian, status_pesanan)
-VALUES ('TRX-DEMO-FAIL', 2, 'Pelanggan Gagal', 'Tunai', 2800000, 2800000, 0, 'Diproses');
-
--- Contoh skenario gagal karena pemesanan melebihi stok bahan baku (misal 999 porsi)
--- Trigger akan melempar SIGNAL SQLSTATE '45000' sehingga seluruh transaksi di-ROLLBACK
-INSERT INTO detail_transaksi (id_transaksi, id_produk, jumlah, harga_satuan, subtotal)
-VALUES (LAST_INSERT_ID(), 1, 999, 28000, 27972000);
-
+UPDATE produk SET stok_kuota = 0 WHERE id = 1;
+SELECT stok_kuota FROM produk WHERE id = 1;   -- 0 (belum permanen)
 ROLLBACK;
+SELECT stok_kuota FROM produk WHERE id = 1;   -- kembali
+
+-- 8. TRANSACTION + trigger SIGNAL: bahan tidak cukup -> seluruh transaksi gagal
+START TRANSACTION;
+INSERT INTO transaksi (kode_trx, id_kasir, tipe_pesanan, metode_pembayaran, total_bayar, uang_diterima, kembalian)
+VALUES ('TRX-DEMO-02', 2, 'Dine-In', 'Tunai', 2400000, 2400000, 0);
+INSERT INTO detail_transaksi (id_transaksi, id_produk, qty, harga_satuan, subtotal)
+VALUES (LAST_INSERT_ID(), 2, 100, 24000, 2400000);   -- 100 x 0.2 L oat milk > stok -> ERROR 1644
+ROLLBACK;
+SELECT COUNT(*) AS harus_nol FROM transaksi WHERE kode_trx = 'TRX-DEMO-02';
+
+-- 9. Constraint (masing-masing HARUS ditolak)
+INSERT INTO produk (id_kategori, nama_produk, harga, stok_kuota) VALUES (1, 'Pandan Oat Latte', 20000, 1);   -- UNIQUE
+INSERT INTO produk (id_kategori, nama_produk, harga, stok_kuota) VALUES (1, 'Menu Murah', 500, 1);           -- CHECK harga
+INSERT INTO produk (id_kategori, nama_produk, harga, stok_kuota) VALUES (99, 'Menu Hantu', 20000, 1);        -- FK
+DELETE FROM kategori WHERE id = 1;                                                                           -- ON DELETE RESTRICT
+INSERT INTO perubahan_stok (jenis_perubahan, jumlah, keterangan) VALUES ('masuk', 1, 'tanpa item');          -- trigger validasi

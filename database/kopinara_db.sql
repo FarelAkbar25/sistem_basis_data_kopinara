@@ -6,6 +6,9 @@
 -- VARIAN   : DENGAN DATA TRANSAKSI CONTOH (Default)
 -- ============================================================================
 
+-- Skema final: transaksi.metode_pembayaran (Tunai/QRIS/Kartu Debit-Kredit/Transfer-E-Wallet)
+-- dan view v_laporan_penjualan memuat kolom tersebut (dipakai struk & laporan).
+
 DROP DATABASE IF EXISTS kopinara_db;
 CREATE DATABASE kopinara_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE kopinara_db;
@@ -65,6 +68,7 @@ CREATE TABLE transaksi (
     kode_trx VARCHAR(30) NOT NULL UNIQUE,
     id_kasir INT NOT NULL,
     tipe_pesanan ENUM('Dine-In','Takeaway') NOT NULL DEFAULT 'Dine-In',
+    metode_pembayaran ENUM('Tunai','QRIS','Kartu Debit/Kredit','Transfer / E-Wallet') NOT NULL DEFAULT 'Tunai',
     total_bayar DECIMAL(12,2) NOT NULL CHECK (total_bayar >= 0),
     uang_diterima DECIMAL(12,2) NOT NULL CHECK (uang_diterima >= 0),
     kembalian DECIMAL(12,2) NOT NULL DEFAULT 0 CHECK (kembalian >= 0),
@@ -298,7 +302,7 @@ DELIMITER ;
 -- ============================================================================
 CREATE OR REPLACE VIEW v_laporan_penjualan AS
 SELECT t.id, t.kode_trx, t.tanggal_trx, u.nama AS nama_kasir, t.tipe_pesanan,
-       t.total_bayar, t.uang_diterima, t.kembalian, t.status_pesanan
+       t.metode_pembayaran, t.total_bayar, t.uang_diterima, t.kembalian, t.status_pesanan
 FROM transaksi t
 JOIN pengguna u ON t.id_kasir = u.id;
 
@@ -370,27 +374,27 @@ SELECT id, 'masuk', stok_kuota, 'Kuota awal menu', DATE_SUB(NOW(), INTERVAL 8 DA
 INSERT INTO perubahan_stok (id_bahan, jenis_perubahan, jumlah, keterangan, waktu)
 SELECT id, 'masuk', stok_gudang, 'Stok awal gudang', DATE_SUB(NOW(), INTERVAL 8 DAY) FROM bahan_baku WHERE stok_gudang > 0;
 
-INSERT INTO transaksi (id, kode_trx, id_kasir, tipe_pesanan, total_bayar, uang_diterima, kembalian, status_pesanan, tanggal_trx) VALUES
-(1,'TRX-SEED-01',3,'Dine-In',87000.00,90000.00,3000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 153 HOUR)),
-(2,'TRX-SEED-02',5,'Dine-In',21000.00,25000.00,4000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 153 HOUR)),
-(3,'TRX-SEED-03',2,'Dine-In',176000.00,200000.00,24000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 147 HOUR)),
-(4,'TRX-SEED-04',4,'Takeaway',124000.00,150000.00,26000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 127 HOUR)),
-(5,'TRX-SEED-05',2,'Takeaway',123000.00,150000.00,27000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 122 HOUR)),
-(6,'TRX-SEED-06',4,'Takeaway',43000.00,50000.00,7000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 102 HOUR)),
-(7,'TRX-SEED-07',4,'Dine-In',119000.00,150000.00,31000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 103 HOUR)),
-(8,'TRX-SEED-08',3,'Takeaway',88000.00,90000.00,2000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 98 HOUR)),
-(9,'TRX-SEED-09',3,'Dine-In',119000.00,120000.00,1000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 75 HOUR)),
-(10,'TRX-SEED-10',3,'Takeaway',18000.00,20000.00,2000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 73 HOUR)),
-(11,'TRX-SEED-11',3,'Dine-In',187000.00,190000.00,3000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 73 HOUR)),
-(12,'TRX-SEED-12',2,'Takeaway',63000.00,100000.00,37000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 51 HOUR)),
-(13,'TRX-SEED-13',4,'Dine-In',162000.00,170000.00,8000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 56 HOUR)),
-(14,'TRX-SEED-14',3,'Dine-In',44000.00,50000.00,6000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 54 HOUR)),
-(15,'TRX-SEED-15',5,'Dine-In',174000.00,175000.00,1000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 28 HOUR)),
-(16,'TRX-SEED-16',4,'Takeaway',44000.00,50000.00,6000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 28 HOUR)),
-(17,'TRX-SEED-17',2,'Takeaway',45000.00,45000.00,0.00,'Selesai',DATE_SUB(NOW(), INTERVAL 32 HOUR)),
-(18,'TRX-SEED-18',2,'Takeaway',88000.00,100000.00,12000.00,'Diproses',DATE_SUB(NOW(), INTERVAL 3 HOUR)),
-(19,'TRX-SEED-19',4,'Dine-In',73000.00,100000.00,27000.00,'Siap Disajikan',DATE_SUB(NOW(), INTERVAL 4 HOUR)),
-(20,'TRX-SEED-20',3,'Takeaway',120000.00,120000.00,0.00,'Diproses',DATE_SUB(NOW(), INTERVAL 5 HOUR));
+INSERT INTO transaksi (id, kode_trx, id_kasir, tipe_pesanan, metode_pembayaran, total_bayar, uang_diterima, kembalian, status_pesanan, tanggal_trx) VALUES
+(1,'TRX-SEED-01',3,'Dine-In','Tunai',87000.00,90000.00,3000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 153 HOUR)),
+(2,'TRX-SEED-02',5,'Dine-In','QRIS',21000.00,21000.00,0.00,'Selesai',DATE_SUB(NOW(), INTERVAL 153 HOUR)),
+(3,'TRX-SEED-03',2,'Dine-In','Tunai',176000.00,200000.00,24000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 147 HOUR)),
+(4,'TRX-SEED-04',4,'Takeaway','Tunai',124000.00,150000.00,26000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 127 HOUR)),
+(5,'TRX-SEED-05',2,'Takeaway','Kartu Debit/Kredit',123000.00,123000.00,0.00,'Selesai',DATE_SUB(NOW(), INTERVAL 122 HOUR)),
+(6,'TRX-SEED-06',4,'Takeaway','Tunai',43000.00,50000.00,7000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 102 HOUR)),
+(7,'TRX-SEED-07',4,'Dine-In','Tunai',119000.00,150000.00,31000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 103 HOUR)),
+(8,'TRX-SEED-08',3,'Takeaway','Transfer / E-Wallet',88000.00,88000.00,0.00,'Selesai',DATE_SUB(NOW(), INTERVAL 98 HOUR)),
+(9,'TRX-SEED-09',3,'Dine-In','Tunai',119000.00,120000.00,1000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 75 HOUR)),
+(10,'TRX-SEED-10',3,'Takeaway','Tunai',18000.00,20000.00,2000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 73 HOUR)),
+(11,'TRX-SEED-11',3,'Dine-In','QRIS',187000.00,187000.00,0.00,'Selesai',DATE_SUB(NOW(), INTERVAL 73 HOUR)),
+(12,'TRX-SEED-12',2,'Takeaway','Tunai',63000.00,100000.00,37000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 51 HOUR)),
+(13,'TRX-SEED-13',4,'Dine-In','Tunai',162000.00,170000.00,8000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 56 HOUR)),
+(14,'TRX-SEED-14',3,'Dine-In','QRIS',44000.00,44000.00,0.00,'Selesai',DATE_SUB(NOW(), INTERVAL 54 HOUR)),
+(15,'TRX-SEED-15',5,'Dine-In','Tunai',174000.00,175000.00,1000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 28 HOUR)),
+(16,'TRX-SEED-16',4,'Takeaway','Tunai',44000.00,50000.00,6000.00,'Selesai',DATE_SUB(NOW(), INTERVAL 28 HOUR)),
+(17,'TRX-SEED-17',2,'Takeaway','Kartu Debit/Kredit',45000.00,45000.00,0.00,'Selesai',DATE_SUB(NOW(), INTERVAL 32 HOUR)),
+(18,'TRX-SEED-18',2,'Takeaway','Tunai',88000.00,100000.00,12000.00,'Diproses',DATE_SUB(NOW(), INTERVAL 3 HOUR)),
+(19,'TRX-SEED-19',4,'Dine-In','Transfer / E-Wallet',73000.00,73000.00,0.00,'Siap Disajikan',DATE_SUB(NOW(), INTERVAL 4 HOUR)),
+(20,'TRX-SEED-20',3,'Takeaway','Tunai',120000.00,120000.00,0.00,'Diproses',DATE_SUB(NOW(), INTERVAL 5 HOUR));
 
 INSERT INTO detail_transaksi (id_transaksi, id_produk, qty, harga_satuan, catatan, subtotal) VALUES
 (1,3,3,23000.00,'-',69000.00),(1,13,1,18000.00,'Extra ice',18000.00),
