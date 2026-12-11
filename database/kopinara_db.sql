@@ -121,14 +121,6 @@ INSERT INTO pengguna (id, nama, username, password, role) VALUES
 (4,'Salsa Nabila','kasir3','pbkdf2:sha256:1000000$iaCEBTVex1zhJwE5$a98a41814d22d388f049e777c176f695861c7b8b1d95ab8b806dc12d8d6fd7d4','kasir'),
 (5,'Bagas Saputra','kasir4','pbkdf2:sha256:1000000$NpWajhtuApYPWGFY$4c1677668913a2ee6547b0bf43f1342800b473f5e751421f77c384f60f61372b','kasir'),
 (6,'Nadia Putri','kasir5','pbkdf2:sha256:1000000$kCOjfP2Ol7i2TN94$b6236a6553cb0fda09f99a424c919f4b7a68dd3dd9f2dc67505462c8afd75c6a','kasir'),
-(7,'Rizky Ramadhan','kasir6','pbkdf2:sha256:1000000$kCOjfP2Ol7i2TN94$b6236a6553cb0fda09f99a424c919f4b7a68dd3dd9f2dc67505462c8afd75c6a','kasir'),
-(8,'Aulia Rahma','kasir7','pbkdf2:sha256:1000000$kCOjfP2Ol7i2TN94$b6236a6553cb0fda09f99a424c919f4b7a68dd3dd9f2dc67505462c8afd75c6a','kasir'),
-(9,'Hendra Wijaya','kasir8','pbkdf2:sha256:1000000$kCOjfP2Ol7i2TN94$b6236a6553cb0fda09f99a424c919f4b7a68dd3dd9f2dc67505462c8afd75c6a','kasir'),
-(10,'Tari Kusuma','kasir9','pbkdf2:sha256:1000000$kCOjfP2Ol7i2TN94$b6236a6553cb0fda09f99a424c919f4b7a68dd3dd9f2dc67505462c8afd75c6a','kasir'),
-(11,'Gilang Permana','kasir10','pbkdf2:sha256:1000000$kCOjfP2Ol7i2TN94$b6236a6553cb0fda09f99a424c919f4b7a68dd3dd9f2dc67505462c8afd75c6a','kasir'),
-(12,'Dina Marlina','kasir11','pbkdf2:sha256:1000000$kCOjfP2Ol7i2TN94$b6236a6553cb0fda09f99a424c919f4b7a68dd3dd9f2dc67505462c8afd75c6a','kasir'),
-(13,'Yoga Pratama','kasir12','pbkdf2:sha256:1000000$kCOjfP2Ol7i2TN94$b6236a6553cb0fda09f99a424c919f4b7a68dd3dd9f2dc67505462c8afd75c6a','kasir'),
-(14,'Maya Anggraini','kasir13','pbkdf2:sha256:1000000$kCOjfP2Ol7i2TN94$b6236a6553cb0fda09f99a424c919f4b7a68dd3dd9f2dc67505462c8afd75c6a','kasir'),
 (15,'Andi Setiawan','owner2','pbkdf2:sha256:1000000$N7mPFU3RJ82lVrZU$75ac9a13c92125f7cdb85e94d56080b10444900f6b4b970af9ac49e14be8e772','owner');
 
 -- 2. KATEGORI (15 Baris)
